@@ -1,0 +1,434 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Region {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String
+  code         String           @unique
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  cities       City[]
+  followUpLogs FollowUpLog[]
+  claims       PesantrenClaim[]
+  profiles     Profile[]
+  eventReports EventReport[]
+
+  @@map("regions")
+}
+
+model Event {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  description     String?
+  category        String   @default("Non-Kelas")
+  date            DateTime
+  location        String?
+  locationLink    String?  @map("location_link")
+  narasumber      String?
+  status          String   @default("draft") // draft, pending, approved, live, finished, completed
+  isOpenForPublic Boolean  @default(true) @map("is_open_for_public")
+  isPaid          Boolean  @default(false) @map("is_paid")
+  priceNiam       Int      @default(0) @map("price_niam")
+  pricePublic     Int      @default(0) @map("price_public")
+  posterUrl       String?  @map("poster_url")
+  rekeningUtama   String?  @map("rekening_utama")
+  gdriveLpj       String?  @map("gdrive_lpj")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  report          EventReport[]
+  participants    EventParticipant[]
+  committees      EventCommittee[]
+  vouchers        EventVoucher[]
+
+  @@map("events")
+}
+
+model EventReport {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  regionId    String   @map("region_id") @db.Uuid
+  participationCount Int @default(0) @map("participation_count")
+  notes       String?
+  photoUrl    String?  @map("photo_url")
+  submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  
+  event       Event    @relation(fields: [eventId], references: [id])
+  region      Region   @relation(fields: [regionId], references: [id])
+
+  @@map("event_reports")
+}
+
+model City {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  regionId  String    @map("region_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  region    Region    @relation(fields: [regionId], references: [id])
+  profiles  Profile[]
+
+  @@map("cities")
+}
+
+model Profile {
+  id              String           @id @db.Uuid
+  role            AppRole          @default(user)
+  statusAccount   AccountStatus    @default(pending) @map("status_account")
+  statusPayment   PaymentStatus    @default(unpaid) @map("status_payment")
+  profileLevel    ProfileLevel     @default(basic) @map("profile_level")
+  namaPesantren   String?          @map("nama_pesantren")
+  namaPengasuh    String?          @map("nama_pengasuh")
+  namaMedia       String?          @map("nama_media")
+  alamatSingkat   String?          @map("alamat_singkat")
+  noWaPendaftar   String?          @map("no_wa_pendaftar")
+  nip             String?
+  cityId          String?          @map("city_id") @db.Uuid
+  regionId        String?          @map("region_id") @db.Uuid
+  logoUrl         String?          @map("logo_url")
+  fotoPengasuhUrl String?          @map("foto_pengasuh_url")
+  skPesantrenUrl  String?          @map("sk_pesantren_url")
+  latitude        Decimal?         @db.Decimal
+  longitude       Decimal?         @db.Decimal
+  jumlahSantri    Int?             @map("jumlah_santri")
+  tipePesantren   String?          @map("tipe_pesantren")
+  programUnggulan String[]         @map("program_unggulan")
+  sejarah         String?
+  visiMisi        String?          @map("visi_misi")
+  socialLinks     Json?            @map("social_links")
+  
+  // ── New Fields from User Request (Laravel Adaptation) ──
+  isAlumni        Boolean          @default(false) @map("is_alumni")
+  niam            String?          @unique
+  
+  // Address
+  alamatLengkap   String?          @map("alamat_lengkap")
+  kecamatan       String?
+  desa            String?
+  kodePos         String?          @map("kode_pos")
+  mapsLink        String?          @map("maps_link")
+  
+  // Media Assets
+  ketuaMedia      String?          @map("ketua_media")
+  tahunBerdiri    String?          @map("tahun_berdiri")
+  jumlahKru       Int?             @map("jumlah_kru")
+  logoMediaUrl    String?          @map("logo_media_path") // Mapped from logo_media_path
+  fotoGedungUrl   String?          @map("foto_gedung_path") // Mapped from foto_gedung_path
+  
+  // Social Media Columns (Explicit)
+  website         String?
+  instagram       String?
+  facebook        String?
+  youtube         String?
+  tiktok          String?
+  
+  // Educational
+  jenjangPendidikan Json?          @map("jenjang_pendidikan")
+  
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User             @relation(fields: [id], references: [id], onDelete: Cascade)
+  crews           Crew[]
+  payments        Payment[]
+  claims          PesantrenClaim[] @relation("claims_user")
+  city            City?            @relation(fields: [cityId], references: [id])
+  region          Region?          @relation(fields: [regionId], references: [id])
+  eventCommittees EventCommittee[]
+
+  @@map("profiles")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profile      Profile?
+
+  @@map("users")
+}
+
+model UserRole {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      AppRole  @default(user)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("user_roles")
+}
+
+model PesantrenClaim {
+  id                 String            @id @default(uuid()) @db.Uuid
+  userId             String            @map("user_id") @db.Uuid
+  pesantrenName      String            @map("pesantren_name")
+  jenisPengajuan     RegistrationType  @default(pesantren_baru) @map("jenis_pengajuan")
+  status             ClaimStatus       @default(pending)
+  regionId           String?           @map("region_id") @db.Uuid
+  kecamatan          String?
+  namaPengelola      String?           @map("nama_pengelola")
+  emailPengelola     String?           @map("email_pengelola")
+  dokumenBuktiUrl    String?           @map("dokumen_bukti_url")
+  mpjIdNumber        String?           @map("mpj_id_number")
+  notes              String?
+  approvedBy         String?           @map("approved_by") @db.Uuid
+  approvedAt         DateTime?         @map("approved_at") @db.Timestamptz(6)
+  regionalApprovedAt DateTime?         @map("regional_approved_at") @db.Timestamptz(6)
+  claimedAt          DateTime          @default(now()) @map("claimed_at") @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  followUpLogs       FollowUpLog[]
+  otpVerifications   OtpVerification[]
+  payments           Payment[]
+  region             Region?           @relation(fields: [regionId], references: [id])
+  user               Profile           @relation("claims_user", fields: [userId], references: [id])
+
+  @@map("pesantren_claims")
+}
+
+model Payment {
+  id                String                    @id @default(uuid()) @db.Uuid
+  userId            String                    @map("user_id") @db.Uuid
+  pesantrenClaimId  String                    @map("pesantren_claim_id") @db.Uuid
+  pricingPackageId  String?                   @map("pricing_package_id") @db.Uuid
+  baseAmount        Int                       @map("base_amount")
+  uniqueCode        Int                       @map("unique_code")
+  totalAmount       Int                       @map("total_amount")
+  status            PaymentVerificationStatus @default(pending_payment)
+  proofFileUrl      String?                   @map("proof_file_url")
+  rejectionReason   String?                   @map("rejection_reason")
+  verifiedBy        String?                   @map("verified_by") @db.Uuid
+  verifiedAt        DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  claim             PesantrenClaim            @relation(fields: [pesantrenClaimId], references: [id])
+  user              Profile                   @relation(fields: [userId], references: [id])
+  pricingPackage    PricingPackage?           @relation(fields: [pricingPackageId], references: [id])
+
+  @@map("payments")
+}
+
+model PricingPackage {
+  id          String          @id @default(uuid()) @db.Uuid
+  name        String
+  category    PricingCategory
+  hargaPaket  Int             @map("harga_paket")
+  hargaDiskon Int?            @map("harga_diskon")
+  isActive    Boolean         @default(true) @map("is_active")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  payments    Payment[]
+
+  @@map("pricing_packages")
+}
+
+model JabatanCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  code        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  crews       Crew[]
+
+  @@map("jabatan_codes")
+}
+
+model Crew {
+  id            String       @id @default(uuid()) @db.Uuid
+  profileId     String       @map("profile_id") @db.Uuid
+  nama          String
+  jabatan       String?
+  jabatanCodeId String?      @map("jabatan_code_id") @db.Uuid
+  niam          String?
+  skill         String[]
+  xpLevel       Int          @default(0) @map("xp_level")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  jabatanCode   JabatanCode? @relation(fields: [jabatanCodeId], references: [id])
+  profile       Profile      @relation(fields: [profileId], references: [id])
+  eventParticipants EventParticipant[]
+
+  @@map("crews")
+}
+
+model OtpVerification {
+  id               String          @id @default(uuid()) @db.Uuid
+  userPhone        String          @map("user_phone")
+  otpCode          String          @map("otp_code")
+  pesantrenClaimId String?         @map("pesantren_claim_id") @db.Uuid
+  isVerified       Boolean         @default(false) @map("is_verified")
+  attempts         Int             @default(0)
+  expiresAt        DateTime        @map("expires_at") @db.Timestamptz(6)
+  verifiedAt       DateTime?       @map("verified_at") @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  claim            PesantrenClaim? @relation(fields: [pesantrenClaimId], references: [id])
+
+  @@map("otp_verifications")
+}
+
+model FollowUpLog {
+  id         String         @id @default(uuid()) @db.Uuid
+  adminId    String         @map("admin_id") @db.Uuid
+  claimId    String         @map("claim_id") @db.Uuid
+  regionId   String         @map("region_id") @db.Uuid
+  actionType String         @default("whatsapp_followup") @map("action_type")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  claim      PesantrenClaim @relation(fields: [claimId], references: [id])
+  region     Region         @relation(fields: [regionId], references: [id])
+
+  @@map("follow_up_logs")
+}
+
+model PasswordResetRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  email       String
+  status      String   @default("pending") // pending, completed, rejected
+  processedBy String?  @map("processed_by") @db.Uuid
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("password_reset_requests")
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String
+  value       Json
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
+}
+
+enum AccountStatus {
+  pending
+  active
+  rejected
+}
+
+enum AppRole {
+  user
+  admin_regional
+  admin_pusat
+  admin_finance
+  coordinator // Added from user request
+  crew        // Added from user request
+  event_checker
+}
+
+enum ClaimStatus {
+  pending
+  regional_approved
+  pusat_approved
+  approved
+  rejected
+}
+
+enum PaymentStatus {
+  paid
+  unpaid
+  expired // Added from user request
+}
+
+enum PaymentVerificationStatus {
+  pending_payment
+  pending_verification
+  verified
+  rejected
+}
+
+enum ProfileLevel {
+  basic
+  silver
+  gold
+  platinum
+}
+
+enum RegistrationType {
+  klaim
+  pesantren_baru
+}
+
+enum PricingCategory {
+  registration
+  renewal
+  upgrade
+}
+
+enum RegistrationPath {
+  niam
+  umum
+}
+
+enum EventPaymentStatus {
+  free
+  unpaid
+  pending_approval
+  paid
+}
+
+enum AttendanceStatus {
+  registered
+  attended
+  cancelled
+}
+
+model EventGuest {
+  id              String   @id @default(uuid()) @db.Uuid
+  fullName        String   @map("full_name")
+  institutionName String?  @map("institution_name")
+  whatsapp        String
+  idCardUrl       String?  @map("id_card_url")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  participants    EventParticipant[]
+
+  @@map("event_guests")
+}
+
+model EventParticipant {
+  id               String             @id @default(uuid()) @db.Uuid
+  eventId          String             @map("event_id") @db.Uuid
+  crewId           String?            @map("crew_id") @db.Uuid 
+  guestId          String?            @map("guest_id") @db.Uuid 
+  registrationPath RegistrationPath   @default(umum) @map("registration_path")
+  paymentStatus    EventPaymentStatus @default(unpaid) @map("payment_status")
+  uniqueAmount     Int?               @map("unique_amount")
+  paymentProofUrl  String?            @map("payment_proof_url")
+  attendanceStatus AttendanceStatus   @default(registered) @map("attendance_status")
+  checkInAt        DateTime?          @map("check_in_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event            Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  crew             Crew?              @relation(fields: [crewId], references: [id])
+  guest            EventGuest?        @relation(fields: [guestId], references: [id])
+
+  @@map("event_participants")
+}
+
+model EventCommittee {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("event_committees")
+}
+
+model EventVoucher {
+  id              String   @id @default(uuid()) @db.Uuid
+  eventId         String   @map("event_id") @db.Uuid
+  code            String   @unique
+  discountPercent Int      @default(100) @map("discount_percent")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_vouchers")
+}
