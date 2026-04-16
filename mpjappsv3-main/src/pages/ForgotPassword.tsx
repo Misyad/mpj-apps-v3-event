@@ -28,7 +28,7 @@ const ForgotPassword = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
     const { toast } = useToast();
-    const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:3001";
+    const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
     const formatIdentifier = (identifier: string): string => {
         if (/^(0|62)\d+$/.test(identifier.replace(/\D/g, ''))) {

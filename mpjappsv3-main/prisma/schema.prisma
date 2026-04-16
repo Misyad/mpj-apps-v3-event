@@ -38,6 +38,10 @@ model Event {
   posterUrl       String?  @map("poster_url")
   rekeningUtama   String?  @map("rekening_utama")
   gdriveLpj       String?  @map("gdrive_lpj")
+  // ── Payment Method Fields ──
+  paymentMethod   String   @default("manual") @map("payment_method") // "manual" | "gateway"
+  gatewayProvider String?  @map("gateway_provider") // "midtrans" | null
+  gatewayConfig   Json?    @map("gateway_config")   // { serverKey, clientKey, isSandbox }
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   report          EventReport[]

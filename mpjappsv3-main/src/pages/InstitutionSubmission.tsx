@@ -233,7 +233,7 @@ const InstitutionSubmission = () => {
       const phoneEmail = `${formData.noWhatsapp}@mpj.local`;
 
       // Sign up user with local API
-      const apiBase = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:3001";
+      const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
       const registerResponse = await fetch(`${apiBase}/api/auth/register`, {
         method: "POST",
         headers: {

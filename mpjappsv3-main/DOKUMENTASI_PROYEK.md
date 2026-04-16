@@ -1,267 +1,278 @@
-# 📋 Dokumentasi Proyek: MPJ APPS v3 — Sistem Manajemen Event Otomatis
+# 📚 DOKUMENTASI PROYEK — MPJ Apps v3
 
-> **Versi**: 3.0 (April 2026)  
-> **Stack**: React (Vite) + Node.js (Fastify) + PostgreSQL (Prisma ORM) + Tailwind CSS + Shadcn/UI  
-> **Lokasi Proyek**: `c:\Users\HASANPAKIS\Documents\MPJ APPS\mpjappsv3-main`
+> Versi: 3.0.0 | Terakhir diperbarui: April 2026
 
 ---
 
-## 📁 Struktur Folder Utama
+## 🧭 Gambaran Umum
+
+**MPJ Apps v3** adalah platform manajemen organisasi berbasis web untuk komunitas **Majelis Pesantren Jurnalistik (MPJ)**. Sistem ini mengelola data pesantren anggota, kru media, event, tiketing, dan keuangan secara terpusat.
+
+---
+
+## 🏗️ Tech Stack
+
+| Layer | Teknologi |
+|---|---|
+| **Frontend** | React 18 + Vite + TypeScript |
+| **Styling** | Tailwind CSS + shadcn/ui |
+| **State & Data Fetching** | TanStack Query (React Query) |
+| **Backend** | Node.js + Fastify |
+| **ORM** | Prisma |
+| **Database** | PostgreSQL |
+| **Auth** | JWT (custom) |
+| **Routing** | React Router v6 |
+| **Tunneling (dev)** | Ngrok |
+
+---
+
+## 📁 Struktur Proyek
 
 ```
 mpjappsv3-main/
 ├── prisma/
-│   └── schema.prisma          # ORM Schema — Model Database Seluruh Sistem
+│   └── schema.prisma          # Skema database Prisma
 ├── server/
-│   ├── index.ts               # Entrypoint Fastify API (Port 3001)
-│   ├── auth-guard.ts          # Middleware JWT Authentication
-│   ├── prisma.ts              # Prisma Client Instance
+│   ├── index.ts               # Entry point Fastify server
 │   └── routes/
-│       ├── auth.ts            # Rute Login, Register, /me
-│       ├── event-routes.ts    # ✅ RUTE UTAMA MODUL EVENT
-│       ├── admin.ts           # Rute Manajemen Admin
-│       └── claims.ts          # Rute Klaim Pesantren
+│       ├── auth-routes.ts
+│       ├── event-routes.ts    # Route event + payment
+│       └── ...
 ├── src/
-│   ├── contexts/
-│   │   └── AuthContext.tsx    # Global Auth State (role, profile, token)
 │   ├── components/
-│   │   └── admin-pusat/
-│   │       └── AdminPusatEvent.tsx  # ✅ KOMPONEN UTAMA 7-TAB ADMIN EVENT
-│   └── lib/
-│       └── api-client.ts      # Helper HTTP Client (fetch wrapper)
-├── .env                       # Konfigurasi Environment (DB URL, JWT Secret)
-├── DOKUMENTASI_PROYEK.md      # File ini
-└── package.json
+│   │   ├── admin-pusat/       # Komponen dashboard Admin Pusat
+│   │   │   ├── AdminPusatEvent.tsx        # Manajemen event (form)
+│   │   │   ├── AdminPusatMasterEvent.tsx  # Master event (listing + approve)
+│   │   │   ├── AdminPusatMasterData.tsx   # Master data pesantren/media/kru
+│   │   │   ├── AdminPusatAdministrasi.tsx
+│   │   │   ├── AdminPusatRegional.tsx
+│   │   │   ├── AdminPusatKeuangan.tsx
+│   │   │   └── AdminPusatPengaturan.tsx
+│   │   ├── shared/
+│   │   ├── ui/                # shadcn/ui components
+│   │   └── ...
+│   ├── contexts/
+│   │   └── AuthContext.tsx
+│   ├── hooks/
+│   │   └── use-toast.ts
+│   ├── lib/
+│   │   ├── api-client.ts      # Wrapper fetch ke backend
+│   │   └── id-utils.ts        # Format NIP, NIAM
+│   └── pages/
+│       ├── AdminPusatDashboard.tsx  # Layout sidebar Admin Pusat
+│       ├── Login.tsx
+│       └── ...
+├── vite.config.ts
+├── package.json
+└── DOKUMENTASI_PROYEK.md
 ```
 
 ---
 
-## 🖥️ Cara Menjalankan Aplikasi
+## 👥 Struktur Role Pengguna
 
-```bash
-# Terminal 1 — Backend API (Fastify, Port 3001)
-npm run dev:api
-
-# Terminal 2 — Frontend (Vite, Port 8080)
-npm run dev
-```
-
-> **Login Admin**: `admin@gmail.com` / `bismillah`
-
----
-
-## 🗄️ Arsitektur Database (Prisma — PostgreSQL)
-
-### Model `Event` (Induk Acara)
-
-| Field | Tipe | Keterangan |
+| Role | Dashboard | Akses Utama |
 |---|---|---|
-| `id` | UUID | Primary Key |
-| `name` | String | Nama Event |
-| `description` | String? | Deskripsi Acara |
-| `category` | String | `Non-Kelas` \| `Sistem Kelas` |
-| `date` | DateTime | Tanggal Pelaksanaan |
-| `location` | String? | Nama Lokasi (Teks) |
-| `locationLink` | String? | URL G-Maps / Zoom / Meet |
-| `narasumber` | String? | Nama Pembicara / Bintang Tamu |
-| `status` | String | `DRAFT` → `PENDING` → `LIVE` → `COMPLETED` |
-| `isOpenForPublic` | Boolean | Aktifkan Jalur Tamu (Guest) |
-| `isPaid` | Boolean | Aktifkan Gateway Pembayaran |
-| `priceNiam` | Int | Harga Tiket Jalur NIAM (Anggota) |
-| `pricePublic` | Int | Harga Tiket Jalur Umum (Tamu) |
-| `rekeningUtama` | String? | No. Rekening Tujuan Pembayaran |
-| `gdriveLpj` | String? | Link GDrive LPJ Acara |
-| `posterUrl` | String? | URL Poster Acara |
+| `user` | User Dashboard | Pendaftaran pesantren, profil |
+| `admin_regional` | Regional Dashboard | Kelola pesantren di wilayahnya |
+| `admin_pusat` | Admin Pusat Dashboard | Semua event, approve klaim, konfigurasi |
+| `admin_finance` | Finance Dashboard | Verifikasi pembayaran |
+| `crew` / `coordinator` | Crew Dashboard | Profil & konten media |
 
 ---
 
-### Model `EventParticipant` (Peserta & Transaksi)
+## 📦 Modul & Fitur
 
-Berfungsi sebagai **Junction Table** antara Event ↔ Peserta, sekaligus **Pencatat Transaksi Tiket**.
+### 1. 🏫 Manajemen Pesantren
+- Pendaftaran pesantren baru (multi-step form)
+- Upload SK/dokumen bukti
+- Sistem klaim kepemilikan pesantren lama
+- Approval berjenjang: Admin Regional → Admin Pusat
+- Profil pesantren lengkap (lokasi, sosial media, kru)
 
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `id` | UUID | Primary Key |
-| `eventId` | UUID | FK → `events` |
-| `crewId` | UUID? | FK → `crews` (Jalur NIAM — Nullable) |
-| `guestId` | UUID? | FK → `event_guests` (Jalur Umum — Nullable) |
-| `registrationPath` | Enum | `niam` \| `umum` |
-| `paymentStatus` | Enum | `free` \| `unpaid` \| `pending_approval` \| `paid` |
-| `uniqueAmount` | Int? | Nominal Harga + 3 Digit Kode Unik |
-| `paymentProofUrl` | String? | URL Bukti Transfer |
-| `attendanceStatus` | Enum | `registered` \| `attended` \| `cancelled` |
-| `checkInAt` | DateTime? | Waktu Scan QR / Check-in |
+### 2. 🎪 Manajemen Event
+- **Tab: Master Event** — tabel listing semua event dengan filter status/kategori, approve/reject oleh admin pusat
+- **Tab: Kelola Event** — form buat & edit event dengan 6 sub-tab:
+  1. **Info & Acara** — nama, kategori, tanggal, lokasi, narasumber, daftar kelas
+  2. **SDM** — panitia & struktur tim
+  3. **Peserta** — daftar peserta (jalur NIAM & Umum)
+  4. **Keuangan** — laporan pembayaran
+  5. **Absensi** — sistem check-in
+  6. **Status** — publish/unpublish event
 
----
-
-### Model `EventGuest` (Tamu / Lead Generation)
-
-Menyimpan data sementara calon anggota dari jalur publik, yang dapat direkrut pasca-acara.
-
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `id` | UUID | Primary Key |
-| `fullName` | String | Nama Lengkap Tamu |
-| `institutionName` | String? | Nama Institusi / Pesantren |
-| `whatsapp` | String | No. WhatsApp |
-| `idCardUrl` | String? | URL Upload Identitas (KTP/KTM) |
-
----
-
-### Model `EventCommittee` (Panitia Internal)
-
-Menghubungkan User (Kru) yang bertugas sebagai panitia di sebuah event.
-
-### Model `EventVoucher` (Kode Diskon)
-
-Generator kode diskon dengan persentase yang bisa dikonfigurasi per event.
-
----
-
-## 🔌 Daftar API Endpoint (`/api/events/...`)
-
-### CRUD Master Event
-
-| Method | Endpoint | Hak Akses | Keterangan |
-|---|---|---|---|
-| `GET` | `/api/events` | Auth | Daftar semua event |
-| `POST` | `/api/events/` | Auth | Buat event baru |
-| `PUT` | `/api/events/:id` | Auth (Guard) | Update data event |
-| `GET` | `/api/events/:id` | Auth | Detail event + relasi lengkap |
-
-### Alur Status Approval (Role-Based)
-
-| Method | Endpoint | Hak Akses | Keterangan |
-|---|---|---|---|
-| `POST` | `/api/events/:id/ajukan` | Auth | Admin Regional → PENDING |
-| `POST` | `/api/events/:id/approve` | Admin Pusat | Approve event → LIVE |
-| `POST` | `/api/events/:id/reject` | Admin Pusat | Tolak event → DRAFT |
-
-### SDM & Voucher
-
-| Method | Endpoint | Keterangan |
-|---|---|---|
-| `POST` | `/api/events/:id/committee` | Assign panitia ke event |
-| `POST` | `/api/events/:id/vouchers` | Generate voucher diskon |
-
-### Peserta & Keuangan
-
-| Method | Endpoint | Keterangan |
-|---|---|---|
-| `POST` | `/api/events/participant/:id/approve` | Admin Finance approve pembayaran tiket |
-
----
-
-## 🔐 Sistem Role & Hak Akses
-
-| Role | Kemampuan |
+#### Kategori Event
+| Kategori | Deskripsi |
 |---|---|
-| `admin_pusat` | Akses penuh. Bisa Approve/Reject/LIVE-kan event |
-| `admin_regional` | Buat Event, Edit Info, Ajukan ke Pusat. **TIDAK bisa set LIVE** |
-| `admin_finance` | Approval Pembayaran Tiket |
-| `user` | Akses alur pendaftaran publik |
+| `Sistem Kelas` | Event dengan beberapa kelas & pembagian narasumber per kelas |
+| `Non-Kelas` | Event umum/seminar |
 
-### Guard di Backend (Double Protection)
+#### Status Event
+| Status | Warna | Deskripsi |
+|---|---|---|
+| `DRAFT` | Abu | Baru dibuat, belum dikirim |
+| `PENDING` | Kuning | Menunggu approval Admin Pusat |
+| `APPROVED` | Biru | Disetujui, siap di-live-kan |
+| `LIVE` | Hijau | Aktif untuk pendaftaran publik |
+| `FINISHED` | Ungu | Acara selesai |
+| `COMPLETED` | Emerald | Dikomplitkan dengan LPJ |
 
-```typescript
-// server/routes/event-routes.ts — PUT /:id
-const PROTECTED_STATUSES = ["LIVE", "COMPLETED", "APPROVED"];
-if (data.status && PROTECTED_STATUSES.includes(data.status.toUpperCase())) {
-    if (payload.role !== AppRole.admin_pusat) {
-        return reply.status(403).send({
-            message: "Hanya Admin Pusat yang dapat mengubah status Event ke LIVE."
-        });
-    }
+### 3. 💳 Sistem Pembayaran (Dual Mode)
+
+#### Mode A: Transfer Manual
+- Admin input nomor rekening tujuan
+- Sistem generate **kode unik 3 digit** per peserta (misal: harga Rp 50.000 → peserta bayar Rp 50.**123**)
+- Admin Finance verifikasi secara manual
+
+**Endpoint:** `POST /api/events/:eventId/generate-payment-code`
+
+#### Mode B: Payment Gateway (Midtrans Snap)
+- Admin input Server Key + Client Key Midtrans
+- Toggle Sandbox / Production
+- Peserta diarahkan ke popup Midtrans (QRIS, VA, dll)
+- Status pembayaran auto-update via webhook
+
+**Endpoints:**
+- `POST /api/events/:eventId/payment/create` — buat transaksi Snap
+- `POST /api/events/payment/notification` — webhook Midtrans
+
+### 4. 📊 Master Data
+- Tabel data pesantren, media, dan kru
+- Filter per regional
+- Search global
+- Export ke Excel & Import dari Excel
+
+---
+
+## 🗄️ Skema Database (Prisma)
+
+### Model `Event` (field utama)
+```prisma
+model Event {
+  id              String   @id @default(cuid())
+  name            String
+  description     String?
+  category        String   @default("Non-Kelas")
+  date            DateTime
+  location        String?
+  locationLink    String?
+  status          String   @default("DRAFT")
+  isOpenForPublic Boolean  @default(true)
+  isPaid          Boolean  @default(false)
+  priceNiam       Float    @default(0)
+  pricePublic     Float    @default(0)
+  rekeningUtama   String?
+  narasumber      String?  // JSON: { kelasList, speakers } atau Narasumber[]
+  paymentMethod   String   @default("manual")  // "manual" | "gateway"
+  gatewayProvider String?  // "midtrans"
+  gatewayConfig   Json?    // { serverKey, clientKey, isSandbox }
+  posterUrl       String?
+  gdriveLpj       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 ```
 
 ---
 
-## 🎯 Alur Siklus Status Event
+## 🔌 API Endpoints Utama
 
-```
-[Admin Regional]              [Admin Pusat]
-      │                             │
-  Buat Event                        │
-      │                             │
-   [DRAFT]                          │
-      │                             │
-  Ajukan ──────────────────────> [PENDING]
-                                     │
-                          ┌─────────┴──────────┐
-                          ▼                    ▼
-                  ✅ Approve              ❌ Reject
-                       │                     │
-                    [LIVE]               [DRAFT]
-                       │
-              Pendaftaran Terbuka
-                       │
-                  [COMPLETED]
-```
-
----
-
-## 🖼️ Antarmuka Admin (7-Tab Panel)
-
-| Tab | Nama | Isi |
+| Method | Endpoint | Deskripsi |
 |---|---|---|
-| 1 | **Info Tiket** | Nama, Kategori, Tanggal, Deskripsi, Sakelar Jalur & Berbayar, Harga Ganda |
-| 2 | **Acara** | Lokasi, Link Platform (GMaps/Zoom), Narasumber |
-| 3 | **SDM** | Assign Panitia via ID User |
-| 4 | **Peserta** | Tabel peserta (jalur NIAM vs Publik, status pembayaran) |
-| 5 | **Verifikasi Keuangan** | Daftar transaksi Pending, Nominal Unik, Approve Finance |
-| 6 | **Absensi** | Jumlah peserta yang sudah Scan QR |
-| 7 | **Status** | UI Adaptif per Role (Regional = Ajukan; Pusat = Approve/LIVE) |
+| `GET` | `/api/events` | Ambil daftar semua event |
+| `POST` | `/api/events` | Buat event baru |
+| `PUT` | `/api/events/:id` | Update event |
+| `DELETE` | `/api/events/:id` | Hapus event |
+| `POST` | `/api/events/:eventId/generate-payment-code` | Generate kode unik TF manual |
+| `POST` | `/api/events/:eventId/payment/create` | Buat transaksi Midtrans Snap |
+| `POST` | `/api/events/payment/notification` | Webhook Midtrans |
+| `GET` | `/api/admin/master-data` | Ambil data pesantren/media/kru |
+| `PUT` | `/api/admin/master-data/pesantren/:id` | Update data pesantren |
+| `POST` | `/api/auth/login` | Login |
+| `POST` | `/api/auth/logout` | Logout |
 
 ---
 
-## 💳 Alur Pembayaran Tiket (Kode Unik 3 Digit)
+## ⚙️ Setup & Menjalankan Proyek
 
+### Prasyarat
+- Node.js v18+
+- PostgreSQL (lokal atau cloud)
+- npm
+
+### Instalasi
+```bash
+# Install dependencies
+npm install
+
+# Copy dan isi environment variables
+cp .env.example .env
+
+# Sinkronisasi schema ke database
+npx prisma db push
+
+# Generate Prisma Client
+npx prisma generate
 ```
-1. User mendaftar (Jalur NIAM atau Publik)
-2. Sistem cek isPaid Event → True
-3. Sistem generate Kode Unik (3 digit: 001-999)
-4. uniqueAmount = Harga Tiket + Kode Unik
-   Contoh: Rp 50.000 + 012 = Rp 50.012
-5. User transfer sesuai nominal unik
-6. User upload bukti transfer → status: pending_approval
-7. Admin Finance cocokkan kode di mutasi rekening
-8. Admin klik [Approve] → status: paid, attendanceStatus: registered
-9. (Event Gratis → status langsung: free)
+
+### .env yang Dibutuhkan
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/mpjappsv3_local"
+JWT_SECRET="your-secret-key"
+PORT=8080
+```
+
+### Menjalankan Dev Server
+```bash
+# Terminal 1: Backend (Fastify)
+npm run dev:api
+
+# Terminal 2: Frontend (Vite)
+npm run dev
+
+# Terminal 3: Tunnel (opsional, untuk akses remote)
+npx ngrok http 8080
 ```
 
 ---
 
-## 🌱 Fitur Lead Generation (Pasca Event)
+## 🔒 Catatan Keamanan
 
-Data dari `event_guests` yang berstatus `attended` dapat:
-1. Diekstrak oleh Admin Pusat / sistem otomatis
-2. Dijadikan target broadcast WhatsApp via **Fonnte** (integrasi planned)
-3. Pesan: *"Terima kasih hadir! Bergabung sebagai anggota resmi MPJ untuk harga spesial event berikutnya."*
-
----
-
-## 📌 Catatan Penting
-
-> **Setiap ubah schema Prisma:**
-> ```bash
-> npx prisma db push --accept-data-loss
-> # Hentikan server dulu jika ada error EPERM lalu:
-> npx prisma generate
-> npm run dev:api
-> ```
+> ⚠️ **Penting untuk Production:**
+> - `gatewayConfig.serverKey` (Midtrans Server Key) tersimpan sebagai JSON di database. Untuk environment production, enkripsi field ini sebelum disimpan.
+> - Ganti `JWT_SECRET` dengan string acak yang kuat (min. 32 karakter)
+> - Jangan commit file `.env` ke repository
 
 ---
 
-## 📝 Changelog
+## 📋 Pola Pengembangan (Pattern)
 
-| Tanggal | Perubahan |
-|---|---|
-| Apr 2026 | Implementasi 7-Tab Panel Event Management (Info, Acara, SDM, Peserta, Keuangan, Absensi, Status) |
-| Apr 2026 | Schema Dual Pricing: `priceNiam` + `pricePublic` (mengganti `price` tunggal) |
-| Apr 2026 | Penggantian `EventRegistrant/Transaction` → `EventParticipant` + `EventGuest` |
-| Apr 2026 | Sistem Approval berbasis Role: Admin Regional Ajukan, Admin Pusat Approve |
-| Apr 2026 | Tab Acara: Input Narasumber + Link Lokasi |
-| Apr 2026 | Banner Link Pendaftaran Publik di header dialog event |
-| Apr 2026 | Guard API berlapis: `PUT /api/events/:id` menolak set LIVE bagi non-admin_pusat (403) |
-| Apr 2026 | Enum baru: `RegistrationPath`, `EventPaymentStatus`, `AttendanceStatus` |
+### Komponen UI Baru
+Ikuti pola `AdminPusatMasterData.tsx`:
+1. **Desktop:** `<div className="hidden md:block">` + `<Table>`
+2. **Mobile:** `<div className="md:hidden">` + card-based list
+3. **Filter bar:** `<Select>` regional + `<Input>` search
+4. **Dialog:** shadcn `<Dialog>` untuk form edit/detail
+
+### Menambah Endpoint Backend
+File: `server/routes/` → daftarkan di `server/index.ts`
+
+### Menambah Menu di Dashboard
+File: `src/pages/AdminPusatDashboard.tsx` → tambah `menuItems` dan `renderContent()`
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Manajemen pesantren & kru
+- [x] Dual payment system (manual TF + Midtrans)
+- [x] Master Event (listing + approve/reject)
+- [x] Form manajemen event (6 tab panel)
+- [ ] Integrasi frontend Midtrans Snap (tombol "Bayar")
+- [ ] Notifikasi WA otomatis (setelah pembayaran)
+- [ ] Export laporan event ke PDF
+- [ ] Deployment ke VPS (SSH)
+- [ ] PWA / Mobile optimization
+
+---
+
+*Dokumentasi ini dibuat otomatis berdasarkan state proyek per April 2026.*

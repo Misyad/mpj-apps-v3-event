@@ -32,7 +32,7 @@ interface AuthContextType {
   refreshAuth: () => Promise<void>;
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const TOKEN_KEY = 'mpj_auth_token';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

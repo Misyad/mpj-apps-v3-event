@@ -38,6 +38,10 @@ export async function eventRoutes(app: FastifyInstance) {
             posterUrl: z.string().optional(),
             rekeningUtama: z.string().optional(),
             gdriveLpj: z.string().optional(),
+            // Payment method
+            paymentMethod: z.enum(["manual", "gateway"]).default("manual"),
+            gatewayProvider: z.string().optional(),
+            gatewayConfig: z.any().optional(),
         });
 
         const data = schema.parse(req.body);
@@ -66,12 +70,15 @@ export async function eventRoutes(app: FastifyInstance) {
             posterUrl: z.string().optional(),
             rekeningUtama: z.string().optional(),
             gdriveLpj: z.string().optional(),
+            // Payment method
+            paymentMethod: z.enum(["manual", "gateway"]).optional(),
+            gatewayProvider: z.string().optional().nullable(),
+            gatewayConfig: z.any().optional().nullable(),
         });
 
         const data = schema.parse(req.body);
 
         // ⛔ GUARD: Admin Regional DILARANG men-set status LIVE atau COMPLETED
-        // Hanya Admin Pusat yang bisa mengaktifkan event
         const PROTECTED_STATUSES = ["LIVE", "COMPLETED", "APPROVED"];
         if (data.status && PROTECTED_STATUSES.includes(data.status.toUpperCase())) {
             if (payload.role !== AppRole.admin_pusat) {
@@ -145,7 +152,7 @@ export async function eventRoutes(app: FastifyInstance) {
         return event;
     });
 
-    // APPROVE PARTICIPANT PAYMENT
+    // APPROVE PARTICIPANT PAYMENT (Manual TF)
     app.post("/participant/:id/approve", { preHandler: [authenticate] }, async (req, reply) => {
         const { id } = req.params as { id: string };
         const participant = await prisma.eventParticipant.findUnique({ where: { id } });
@@ -155,6 +162,124 @@ export async function eventRoutes(app: FastifyInstance) {
             where: { id },
             data: { paymentStatus: "paid", attendanceStatus: "registered" }
         });
+    });
+
+    // GENERATE UNIQUE PAYMENT CODE (Manual TF)
+    // Dipanggil saat peserta daftar event berbayar dengan metode manual
+    app.post("/:eventId/generate-payment-code", { preHandler: [authenticate] }, async (req, reply) => {
+        const { eventId } = req.params as { eventId: string };
+        const { participantId, baseAmount } = req.body as { participantId: string; baseAmount: number };
+
+        // Ambil semua unique amount yang sudah dipakai di event ini
+        const existing = await prisma.eventParticipant.findMany({
+            where: { eventId, uniqueAmount: { not: null } },
+            select: { uniqueAmount: true },
+        });
+        const usedAmounts = new Set(existing.map(p => p.uniqueAmount));
+
+        // Generate kode 3 digit unik (100-999)
+        let code: number;
+        let attempts = 0;
+        do {
+            code = Math.floor(Math.random() * 900) + 100;
+            attempts++;
+            if (attempts > 200) return reply.status(500).send({ message: "Tidak dapat generate kode unik. Coba lagi." });
+        } while (usedAmounts.has(baseAmount + code));
+
+        const uniqueAmount = baseAmount + code;
+
+        await prisma.eventParticipant.update({
+            where: { id: participantId },
+            data: { uniqueAmount, paymentStatus: "unpaid" },
+        });
+
+        return { uniqueAmount, uniqueCode: code, baseAmount };
+    });
+
+    // CREATE MIDTRANS GATEWAY TRANSACTION
+    app.post("/:eventId/payment/create", { preHandler: [authenticate] }, async (req, reply) => {
+        const { eventId } = req.params as { eventId: string };
+        const { participantId, amount, name, email } = req.body as {
+            participantId: string; amount: number; name: string; email: string;
+        };
+
+        const event = await prisma.event.findUnique({ where: { id: eventId } });
+        if (!event) return reply.status(404).send({ message: "Event tidak ditemukan" });
+        if (event.paymentMethod !== "gateway") {
+            return reply.status(400).send({ message: "Event ini tidak menggunakan Payment Gateway" });
+        }
+
+        const cfg = event.gatewayConfig as { serverKey?: string; isSandbox?: boolean } | null;
+        if (!cfg?.serverKey) {
+            return reply.status(400).send({ message: "Server Key Gateway belum dikonfigurasi" });
+        }
+
+        const baseUrl = cfg.isSandbox
+            ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
+            : "https://app.midtrans.com/snap/v1/transactions";
+
+        const orderId = `EVT-${eventId.slice(0,8)}-${participantId.slice(0,8)}-${Date.now()}`;
+
+        const midtransRes = await fetch(baseUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Basic ${Buffer.from(cfg.serverKey + ":").toString("base64")}`,
+            },
+            body: JSON.stringify({
+                transaction_details: { order_id: orderId, gross_amount: amount },
+                customer_details: { first_name: name, email },
+            }),
+        });
+
+        if (!midtransRes.ok) {
+            const err = await midtransRes.json();
+            return reply.status(502).send({ message: "Midtrans error", detail: err });
+        }
+
+        const { token: snapToken, redirect_url } = await midtransRes.json();
+
+        // Simpan order_id ke participant agar bisa dicocokkan di webhook
+        await prisma.eventParticipant.update({
+            where: { id: participantId },
+            data: { uniqueAmount: amount, paymentStatus: "unpaid" },
+        });
+
+        return { snapToken, redirect_url, orderId };
+    });
+
+    // MIDTRANS WEBHOOK NOTIFICATION (auto update status)
+    app.post("/payment/notification", async (req, reply) => {
+        const body = req.body as {
+            order_id: string;
+            transaction_status: string;
+            fraud_status?: string;
+        };
+
+        const { order_id, transaction_status, fraud_status } = body;
+        const isSuccess =
+            (transaction_status === "capture" && fraud_status === "accept") ||
+            transaction_status === "settlement";
+
+        if (isSuccess) {
+            // order_id format: EVT-{eventId8}-{participantId8}-{timestamp}
+            const parts = order_id.split("-");
+            // Cari participant berdasarkan prefix ID
+            if (parts.length >= 3) {
+                const participantPrefix = parts[2];
+                const participant = await prisma.eventParticipant.findFirst({
+                    where: { id: { startsWith: participantPrefix } },
+                });
+                if (participant) {
+                    await prisma.eventParticipant.update({
+                        where: { id: participant.id },
+                        data: { paymentStatus: "paid", attendanceStatus: "registered" },
+                    });
+                }
+            }
+        }
+
+        return reply.status(200).send({ status: "ok" });
     });
 
     // ASSIGN COMMITTEE
